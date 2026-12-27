@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>涨停复盘 · A股短线情绪终端</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+/* ── 启动动画：深色科技数据流 + 蓝色光效，共 2.5s ── */
+.zt-splash{position:fixed;inset:0;z-index:9999;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  background:#05070b radial-gradient(120% 78% at 50% 42%, rgba(30,84,196,.22), rgba(5,7,11,0) 64%);
+  transition:opacity .35s ease;opacity:1;-webkit-tap-highlight-color:transparent}
+.zt-splash.is-out{opacity:0;pointer-events:none}
+.zt-splash .sp-grid{position:absolute;inset:-8%;opacity:.32;
+  background-image:linear-gradient(rgba(72,140,255,.12) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(72,140,255,.12) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(58% 58% at 50% 46%,#000 26%,transparent 76%);
+          mask-image:radial-gradient(58% 58% at 50% 46%,#000 26%,transparent 76%)}
+.zt-splash .sp-stream i{position:absolute;top:-42%;width:1px;height:42%;opacity:.42;
+  background:linear-gradient(180deg,rgba(96,164,255,0),rgba(128,192,255,.8),rgba(96,164,255,0));
+  animation:ztStream 2.4s linear infinite}
+.zt-splash .sp-stream i:nth-child(2n){animation-duration:3.2s;opacity:.26}
+.zt-splash .sp-stream i:nth-child(3n){animation-duration:1.9s;opacity:.34}
+@keyframes ztStream{from{transform:translateY(0)}to{transform:translateY(340%)}}
+.zt-splash .sp-glow{position:absolute;width:330px;height:330px;border-radius:50%;filter:blur(7px);
+  background:radial-gradient(circle,rgba(56,126,255,.36),rgba(56,126,255,0) 68%);
+  animation:ztGlow 2.5s ease-out both}
+@keyframes ztGlow{0%{opacity:0;transform:scale(.84)}38%{opacity:1;transform:scale(1)}100%{opacity:.7;transform:scale(1.06)}}
+.zt-splash .sp-core{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px}
+.zt-splash .sp-icon{width:86px;height:86px;border-radius:22px;
+  box-shadow:0 0 0 1px rgba(120,180,255,.26),0 0 34px rgba(52,124,255,.5);
+  animation:ztIcon .68s ease-out both}
+@keyframes ztIcon{0%{opacity:0;transform:scale(.9)}100%{opacity:1;transform:scale(1)}}
+.zt-splash .sp-title{color:#e9f2ff;font-size:26px;font-weight:600;letter-spacing:.2em;
+  text-shadow:0 0 18px rgba(76,146,255,.55);
+  animation:ztTitle 1s cubic-bezier(.22,.7,.25,1) .45s both}
+@keyframes ztTitle{0%{opacity:0;transform:translateY(10px);letter-spacing:.44em;filter:blur(3px)}
+  100%{opacity:1;transform:translateY(0);letter-spacing:.2em;filter:blur(0)}}
+.zt-splash .sp-sub{font-size:10px;letter-spacing:.32em;color:rgba(148,184,226,.5);font-family:monospace;
+  animation:ztTitle .9s ease-out .85s both}
+.zt-splash .sp-scan{position:absolute;top:0;bottom:0;left:-32%;width:24%;filter:blur(2px);
+  background:linear-gradient(90deg,rgba(120,180,255,0),rgba(158,206,255,.18),rgba(120,180,255,0));
+  animation:ztScan 1.05s ease-in-out 1.0s both}
+@keyframes ztScan{0%{left:-32%;opacity:0}22%{opacity:1}100%{left:106%;opacity:0}}
+@media (prefers-reduced-motion:reduce){.zt-splash{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+
+
+  <main class="windows" id="windows">
+    <section class="window" id="win-cal" data-win="cal" role="tabpanel" aria-labelledby="tab-cal" aria-hidden="true">
+      <div class="win-body" id="cal-body" tabindex="0"></div>
+      <div class="panel-slot" id="slot-cal" data-slot="cal" data-title="投资日历"></div>
+    </section>
+
+    <section class="window" id="win-review" data-win="review" role="tabpanel" aria-labelledby="tab-review" aria-hidden="true">
+      <div class="win-head">
+        <div class="win-title">
+          <h2>涨停分析</h2>
+          <span class="win-meta" id="review-meta">未加载</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-refresh-review" type="button">↻ 刷新分析</button>
+      </div>
+      <div class="win-body" id="review-body" tabindex="0"></div>
+      <div class="panel-slot" id="slot-review" data-slot="review" data-title="涨停分析"></div>
+    </section>
+
+    <section class="window" id="win-news" data-win="news" role="tabpanel" aria-labelledby="tab-news" aria-hidden="false">
+      <div class="win-head">
+        <div class="win-title">
+          <h2>资讯动态</h2>
+          <span class="win-meta" id="news-meta">未加载</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-refresh-news" type="button">↻ 刷新资讯</button>
+      </div>
+      <div class="win-tools">
+        <label class="switch" for="news-related">
+          <input id="news-related" type="checkbox">
+          <span class="switch-ui" aria-hidden="true"></span>
+          <span class="switch-label">国内</span>
+        </label>
+        <label class="switch" for="news-allstock">
+          <input id="news-allstock" type="checkbox">
+          <span class="switch-ui" aria-hidden="true"></span>
+          <span class="switch-label">国外</span>
+        </label>
+        <div class="search-wrap">
+          <input id="news-q" type="search" placeholder="搜索标题 / 摘要 / 板块" autocomplete="off" spellcheck="false">
+        </div>
+        <label class="mini-field" for="news-date">
+          <span>日期</span>
+          <input id="news-date" type="date" autocomplete="off">
+        </label>
+        <button class="btn btn-ghost btn-sm" id="btn-news-all" type="button">全部日期</button>
+      </div>
+      <div class="news-banner" id="news-fallback" role="status"></div>
+      <div class="win-body" id="news-body"></div>
+      <div class="panel-slot" id="slot-news" data-slot="news" data-title="资讯动态"></div>
+    </section>
+
+    
+
+    <section class="window" id="win-markets" data-win="markets" role="tabpanel" aria-labelledby="tab-markets" aria-hidden="true">
+      <div class="win-head">
+        <div class="win-title">
+          <h2>板块行情</h2>
+          <span class="win-meta" id="markets-meta">未加载</span>
+        </div>
+        <div class="win-head-tools">
+          <label class="switch switch-sm" for="mk-auto">
+            <input id="mk-auto" type="checkbox" checked>
+            <span class="switch-ui" aria-hidden="true"></span>
+            <span class="switch-label">自动刷新 20s</span>
+          </label>
+          <button class="btn btn-ghost btn-sm" id="btn-refresh-markets" type="button">↻ 刷新行情</button>
+        </div>
+      </div>
+      <div class="win-tools mk-tools">
+        <div class="search-wrap">
+          <input id="mk-search" type="search" placeholder="股票 / 板块 / 概念 · 同花顺日线 周/月/3月/半年/年" autocomplete="off" spellcheck="false">
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-stock-search" type="button">查询</button>
+        <span class="mk-hint" id="mk-hint">点股票看同花顺 K 线 · 概念板块同理</span>
+      </div>
+      <div id="mk-sug" class="mk-sug" role="listbox" aria-label="搜索联想"></div>
+      <div class="win-body" id="markets-body"></div>
+      <div class="panel-slot" id="slot-markets" data-slot="markets" data-title="板块行情"></div>
+    </section>
+
+    <section class="window" id="win-funds" data-win="funds" role="tabpanel" aria-labelledby="tab-funds" aria-hidden="true">
+      <div class="win-head funds-head">
+        <button class="btn btn-ghost btn-sm fw-star" type="button" id="funds-watch-btn" title="收藏基金">★ 收藏</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="funds-refresh">刷新</button>
+      </div>
+      <div class="win-body" id="funds-body" tabindex="0"></div>
+      <div class="panel-slot" id="slot-funds" data-slot="funds" data-title="基金"></div>
+    </section>
+
+    <section class="window" id="win-todo" data-win="todo" role="tabpanel" aria-labelledby="tab-todo" aria-hidden="true">
+      <div class="win-head">
+        <div class="win-title">
+          <h2>待开发</h2>
+          <span class="win-meta">点这个标签就复制涨停代码+板数+提示词</span>
+        </div>
+      </div>
+      <div class="win-body" id="todo-body"></div>
+      <div class="panel-slot" id="slot-todo" data-slot="todo" data-title="待开发"></div>
+    </section>
+
+  </main>
+
+  <nav class="tabs tabs-dock" role="tablist" aria-label="窗口切换">
+    <div class="tabs-track" id="tabs-track">
+    <button class="tab" type="button" role="tab" id="tab-cal" data-win="cal"
+      aria-controls="win-cal" aria-selected="false" tabindex="-1">
+      <span class="tab-name">投资日历</span>
+    </button>
+    <button class="tab is-active" type="button" role="tab" id="tab-news" data-win="news"
+      aria-controls="win-news" aria-selected="true" tabindex="0">
+      <span class="tab-name">资讯动态</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-review" data-win="review"
+      aria-controls="win-review" aria-selected="false" tabindex="-1">
+      <span class="tab-name">涨停分析</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-markets" data-win="markets"
+      aria-controls="win-markets" aria-selected="false" tabindex="-1">
+      <span class="tab-name">板块行情</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-funds" data-win="funds"
+      aria-controls="win-funds" aria-selected="false" tabindex="-1">
+      <span class="tab-name">基金</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-todo" data-win="todo"
+      aria-controls="win-todo" aria-selected="false" tabindex="-1">
+      <span class="tab-name">待开发</span>
+    </button>
+    </div>
+  </nav>
+</div>
+
+<dialog class="dlg" id="settings-dialog" aria-labelledby="dlg-title">
+  <form class="dlg-form" id="settings-form" autocomplete="off">
+    <div class="dlg-head">
+      <h2 id="dlg-title">设置</h2>
+      <button class="dlg-x" id="btn-settings-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dlg-body">
+      <section class="set-card" id="set-model">
+        <button class="set-card-head" type="button" id="btn-card-model" aria-haspopup="dialog">
+          <span class="set-card-title">模型</span>
+          <span class="set-card-note" id="cfg-model-summary">API 地址 / 密钥 / 模型</span>
+          <span class="set-card-arrow" aria-hidden="true">›</span>
+        </button>
+      </section>
+
+      <section class="set-card" id="set-sources">
+        <button class="set-card-head" type="button" id="btn-card-sources" aria-expanded="false">
+          <span class="set-card-title">资讯源</span>
+          <span class="set-card-note" id="cfg-sources-summary">加载中…</span>
+          <span class="set-card-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="set-card-body" id="card-sources-body" hidden>
+          <div id="cfg-sources" class="src-list">读取中…</div>
+          <p class="field-hint" id="cfg-weight-hint"></p>
+        </div>
+      </section>
+
+      <section class="set-card" id="set-ths">
+        <button class="set-card-head" type="button" id="btn-card-ths" aria-expanded="false">
+          <span class="set-card-title">同花顺源</span>
+          <span class="set-card-note" id="cfg-ths-summary">同花顺密钥（fuyao.aicubes.cn）</span>
+          <span class="set-card-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="set-card-body" id="card-ths-body" hidden>
+          <label class="field" for="cfg-ths-key">
+            <span>同花顺密钥（API Key）</span>
+            <input id="cfg-ths-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴同花顺 API Key">
+          </label>
+          <p class="field-hint" id="cfg-ths-hint">填好后：低估值板块 / 概念板块里的股票、板块 K 线、基金 K 线、基金经理能力都会走同花顺接口（fuyao.aicubes.cn → API Key 管理 → 创建）。</p>
+        </div>
+      </section>
+    </div>
+    <div class="dlg-foot">
+      <span class="dlg-status" id="cfg-status"></span>
+      <button class="btn" id="btn-settings-cancel" type="button">取消</button>
+      <button class="btn btn-primary" id="btn-settings-save" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg model-dlg" id="model-dialog" aria-labelledby="model-dlg-title">
+  <form class="dlg-form" id="model-form" autocomplete="off">
+    <div class="dlg-head">
+      <h2 id="model-dlg-title">模型</h2>
+      <button class="dlg-x" id="btn-model-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dlg-body">
+        <label class="field" for="cfg-base">
+          <span>API 地址（Base URL）</span>
+          <input id="cfg-base" type="text" spellcheck="false" placeholder="https://api.deepseek.com/v1">
+        </label>
+        <label class="field" for="cfg-token">
+          <span>密钥（API Key）</span>
+          <input id="cfg-token" type="password" autocomplete="new-password" spellcheck="false" placeholder="未配置">
+        </label>
+        <p class="field-hint" id="cfg-token-hint">不填 token 也能用，只是个股点评退化为纯规则模式；留空提交表示不改动现有 token。</p>
+        <label class="field" for="cfg-model">
+          <span>模型</span>
+          <input id="cfg-model" type="text" spellcheck="false" placeholder="deepseek-chat">
+        </label>
+        <div class="field">
+          <span>模型列表（最多选中 1 个）</span>
+          <div class="cfg-model-bar">
+            <button class="btn btn-ghost btn-sm" id="btn-fetch-models" type="button">获取模型</button>
+            <span class="field-hint" id="cfg-models-hint">获取会列出接口全部模型；点一个设为当前（只能选 1 个），长按删除已选模型后才能再次获取</span>
+          </div>
+          <div id="cfg-models" class="model-list"></div>
+          <div id="cfg-models-preview" class="model-list model-preview"></div>
+        </div>
+        <label class="field row" for="cfg-auto">
+          <span>自动 LLM 点评</span>
+          <span class="switch">
+            <input id="cfg-auto" type="checkbox">
+            <span class="switch-ui" aria-hidden="true"></span>
+            <span class="switch-label" id="cfg-auto-label">关闭</span>
+          </span>
+        </label>
+        <label class="field" for="cfg-schedule">
+          <span>定时同步</span>
+          <input id="cfg-schedule" type="text" inputmode="numeric" spellcheck="false" placeholder="15:05">
+        </label>
+    </div>
+    <div class="dlg-foot">
+      <span class="dlg-status" id="model-dlg-status"></span>
+      <button class="btn" id="btn-model-back" type="button">返回</button>
+      <button class="btn btn-primary" id="btn-model-save" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 启动动画：图标淡入 → 涨停复盘浮现 → 扫描光横扫 → 渐隐进主界面（2.5s） -->
+<div id="zt-splash" class="zt-splash" aria-hidden="true">
+  <div class="sp-grid"></div>
+  <div class="sp-stream">
+    <i style="left:7%"></i><i style="left:19%"></i><i style="left:33%"></i>
+    <i style="left:47%"></i><i style="left:61%"></i><i style="left:76%"></i><i style="left:92%"></i>
+  </div>
+  <div class="sp-glow"></div>
+  <div class="sp-core">
+    <img class="sp-icon" src="icon-192.png" alt="">
+    <div class="sp-title">涨停复盘</div>
+    <div class="sp-sub">ZT REVIEW</div>
+  </div>
+  <div class="sp-scan"></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('zt-splash');
+  if (!el) return;
+  var reduce = false, seen = false;
+  try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  try { seen = sessionStorage.getItem('zt.splash.done') === '1'; } catch (e) {}
+  if (reduce || seen) { if (el.parentNode) el.parentNode.removeChild(el); return; }
+  try { sessionStorage.setItem('zt.splash.done', '1'); } catch (e) {}
+  /* 总时长 2.5s：0–2.15s 出动画，2.15s 开始渐隐，2.5s 移除盖层 */
+  setTimeout(function () {
+    el.className += ' is-out';
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 350);
+  }, 2150);
+})();
+</script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "涨停复盘",
+  "short_name": "涨停复盘",
+  "description": "A股短线情绪终端：全球市场、涨停复盘、首板星级",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

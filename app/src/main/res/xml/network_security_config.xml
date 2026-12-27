@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 面板与数据源大量用 http（东财/新浪等），统一放行明文 -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
